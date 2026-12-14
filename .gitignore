@@ -39,3 +39,15 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+/app/generated/prisma
+
+# prisma
+dev.db
+dev.db-journal
+
+# prisma generated files
+.agents/
+.windsurf/
+.claude/
+skills-lock.json

@@ -1,0 +1,155 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// ─── Enums ────────────────────────────────────────────────────────────────────
+
+enum EventStatus {
+  DRAFT
+  REGISTRATION_OPEN
+  REGISTRATION_CLOSED
+  CHECK_IN
+  RUNNING
+  ENDED
+}
+
+enum UserRole {
+  ADMIN
+  CHIEF_JUDGE
+  CHECK_IN_HELPER
+}
+
+// ─── Models ───────────────────────────────────────────────────────────────────
+
+model Event {
+  id            String        @id @default(cuid())
+  name          String
+  date          DateTime
+  status        EventStatus   @default(REGISTRATION_OPEN)
+  ageGroups     AgeGroup[]
+  galger        Galge[]
+  registrations Registration[]
+  users         EventUser[]
+  createdAt     DateTime      @default(now())
+}
+
+model AgeGroup {
+  id             String         @id @default(cuid())
+  name           String
+  minAge         Int
+  maxAge         Int
+  numberOfRounds Int            @default(3)
+  event          Event          @relation(fields: [eventId], references: [id])
+  eventId        String
+  galger         Galge[]
+  registrations  Registration[]
+}
+
+model Galge {
+  id              String       @id @default(cuid())
+  number          Int
+  event           Event        @relation(fields: [eventId], references: [id])
+  eventId         String
+  ageGroup        AgeGroup     @relation(fields: [ageGroupId], references: [id])
+  ageGroupId      String
+  maxParticipants Int          @default(15)
+  checkIns        CheckIn[]
+  scoreSheets     ScoreSheet[]
+
+  @@unique([eventId, number])
+}
+
+model Registration {
+  id            String    @id @default(cuid())
+  name          String
+  birthDate     DateTime
+  email         String
+  ticketNumber  String    @unique
+  event         Event     @relation(fields: [eventId], references: [id])
+  eventId       String
+  ageGroup      AgeGroup  @relation(fields: [ageGroupId], references: [id])
+  ageGroupId    String
+  checkIn       CheckIn?
+  emailVerified Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+}
+
+model CheckIn {
+  id                String       @id @default(cuid())
+  registration      Registration @relation(fields: [registrationId], references: [id])
+  registrationId    String       @unique
+  galge             Galge        @relation(fields: [galgeId], references: [id])
+  galgeId           String
+  participantNumber Int
+  checkedInAt       DateTime     @default(now())
+  roundScores       RoundScore[]
+  kongeRounds       KongeridningRound[]
+
+  @@unique([galgeId, participantNumber])
+}
+
+model ScoreSheet {
+  id           String       @id @default(cuid())
+  galge        Galge        @relation(fields: [galgeId], references: [id])
+  galgeId      String
+  photoUrl     String?
+  uploadedAt   DateTime     @default(now())
+  approvedAt   DateTime?
+  approvedById String?
+  roundScores  RoundScore[]
+  kongeRounds  KongeridningRound[]
+}
+
+model RoundScore {
+  id           String     @id @default(cuid())
+  checkIn      CheckIn    @relation(fields: [checkInId], references: [id])
+  checkInId    String
+  scoreSheet   ScoreSheet @relation(fields: [scoreSheetId], references: [id])
+  scoreSheetId String
+  round        Int
+  points       Int        @default(0)
+
+  @@unique([checkInId, round])
+}
+
+// Kongeridning is a tiebreaker final — repeat rounds until one winner
+model KongeridningRound {
+  id           String     @id @default(cuid())
+  scoreSheet   ScoreSheet @relation(fields: [scoreSheetId], references: [id])
+  scoreSheetId String
+  checkIn      CheckIn    @relation(fields: [checkInId], references: [id])
+  checkInId    String
+  round        Int
+  points       Int        @default(0)
+
+  @@unique([scoreSheetId, checkInId, round])
+}
+
+model User {
+  id         String      @id @default(cuid())
+  email      String      @unique
+  name       String?
+  role       UserRole    @default(ADMIN)
+  eventUsers EventUser[]
+  createdAt  DateTime    @default(now())
+}
+
+// Links a user to an event with a specific role for that event
+model EventUser {
+  id      String   @id @default(cuid())
+  user    User     @relation(fields: [userId], references: [id])
+  userId  String
+  event   Event    @relation(fields: [eventId], references: [id])
+  eventId String
+  role    UserRole
+
+  @@unique([userId, eventId])
+}
