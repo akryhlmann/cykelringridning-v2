@@ -1,0 +1,190 @@
+# Kravspecifikation — Cykelringridning (ny platform)
+
+Dec 14, 2026 · @Anders
+
+## Baggrund
+
+Systemet har kørt siden ca. 2010 og trænger til en fuld genopbygning. AngularJS 1.x (frontend) er udgået siden 2021 og modtager ingen sikkerhedsopdateringer; den nuværende datamodel (ét JSON-blob i MySQL) og IT-afhængighed under selve konkurrencedagen skaber unødvendig kompleksitet og driftsrisiko.
+
+Den nye platform skal reducere IT-afhængighed på pladsen, bygges på en vedligeholdelsesvenlig teknologistak og holde sig driftsfri i de 9 måneder om året systemet ikke er i brug.
+
+| Milepæl | Tidspunkt |
+| --- | --- |
+| Kravspecifikation godkendt | December 2026 |
+| Udvikling påbegyndes | Januar 2027 |
+| Intern test | Forår 2027 |
+| Produktionsbrug | Sommer 2027 |
+
+## Brugere og roller
+
+Fire roller med forskellig adgang; alle tilgår systemet via mobilvenlig browser.
+
+| Rolle | Adgang og ansvar | Typisk antal |
+| --- | --- | --- |
+| Admin | Fuld adgang: opsætning, korrektioner, resultatoversigt, brugerstyring | 1 |
+| Overdommer | Upload skemafotos, godkend point, start kongeridning, ret fejl | 1 |
+| Check-in-hjælper | Søg deltager på billetnummer, bekræft check-in, tildel galge og armbånd | 1–3 |
+| Offentlig visning | Se live-stilling og endelige resultater — ingen login | Alle |
+
+## Tilmelding
+
+Deltagere tilmelder sig online inden konkurrencedagen. Systemet tildeler automatisk aldersgruppe og genererer et unikt billetnummer.
+
+**Tilmeldingsflow:**
+
+1. Deltager udfylder navn, fødselsdato (bruges til aldersgruppe) og eventuelle kontaktoplysninger
+2. Systemet sender bekræftelsesmail med billetnummer
+3. Mail indeholder billetnummer øverst (bruges til check-in)
+
+**Admin-funktioner for tilmelding:**
+
+- Overblik over tilmeldte per aldersgruppe
+- Mulighed for manuel tilmelding og redigering
+- Eksport af deltagerliste
+- Lukke/åbne tilmelding
+
+## Event-opsætning
+
+Admin konfigurerer ét event per år inden konkurrencedagen. Alle indstillinger skal kunne ændres frem til konkurrencen starter.
+
+| Indstilling | Beskrivelse |
+| --- | --- |
+| Aldersgrupper | Navn og aldersinterval per gruppe (f.eks. 6–8 år, 9–11 år, 12+ år) |
+| Antal runder | Konfigureres per aldersgruppe |
+| Galger | Antal galger (typisk 10) og tildeling til aldersgrupper |
+| Galge-kapacitet | Maks. deltagere per galge (typisk 15) |
+| Event-status | Lukket / Tilmelding åben / Check-in / Kørende / Afsluttet |
+
+Deltagere fordeles automatisk på galger ved check-in baseret på aldersgruppe og ledig kapacitet. Admin kan omfordele manuelt.
+
+## Check-in på dagen
+
+Check-in-hjælpere bruger en mobiltelefon eller tablet til at slå deltagere op. Der må ikke kræves login fra deltagernes side.
+
+**Check-in-flow:**
+
+1. Hjælper søger på billetnummer (alternativt navn)
+2. Systemet viser deltagerens navn, alder og tildelte galge
+3. Hjælper bekræfter check-in — deltager markeres som mødt
+4. Deltager får et Tyvex-armbånd påskrevet galgenummer og deltagernummer
+
+**Armbåndet indeholder:**
+
+- Galgenummer (hvilken galge deltager skal til)
+- Deltagernummer (unikt nummer inden for galgen, bruges på skemaet)
+
+**Admin-funktioner for check-in:**
+
+- Overblik over hvem der er mødt og hvem der mangler
+- Manuel tildeling eller omplacering til anden galge
+- Annullering af check-in
+
+## Pointtælling
+
+Al pointtælling foregår på papir ved galgerne — ingen tablets eller internet kræves på pladsen. Overdommeren samler skemaerne ind og fotograferer dem til upload.
+
+**Skema (ét per galge):**
+
+- Printet fra systemet før konkurrencen
+- Rækker: deltagernumre (op til 15 per galge)
+- Kolonner: én per runde + totalkolonne
+- Stort, tydeligt layout til manuel udfyldelse under pres
+
+**Upload-flow:**
+
+1. Hjælper ved galgen skriver point for hver runde i håndskrift på skemaet
+2. Overdommer indsamler alle skemaer efter endte runder
+3. Overdommer fotograferer hvert skema med mobiltelefon og uploader til systemet
+4. AI-udtræk læser tal fra billedet og foreslår pointregistrering
+5. Overdommer gennemgår og godkender (eller retter) før points er officielle
+6. Admin kan efterfølgende rette fejl med fuld log
+
+**Krav til AI-udtræk:**
+
+- Genkend håndskrevne enkeltcifre og totaler
+- Marker felter med lav sikkerhed tydeligt til manuel kontrol
+- Tom celle behandles som 0 point (ikke fejl)
+- Resultat vises side om side med det uploadede billede under godkendelse
+
+## Kongeridning
+
+Hvis to eller flere deltagere i samme aldersgruppe ender med samme pointtal efter alle runder, afholdes kongeridning — en omridning der gentages til én deltager har taget flest ringe.
+
+**Flow:**
+
+1. Systemet identificerer automatisk deltagere med pointlighed per aldersgruppe
+2. Overdommer starter kongeridning-modul for de berørte deltagere
+3. Resultat af hver omridningsrunde registreres (papirskema + foto eller direkte indtastning)
+4. Fortsætter til én deltager skiller sig ud
+5. Kongevinder registreres og fremgår af den endelige resultatliste
+
+**Krav:**
+
+- Kan have pointlighed i én eller flere aldersgrupper simultant
+- Kongeridning-resultater vises adskilt fra de ordinære runder
+- Overdommer kan manuelt registrere omridningsresultat uden foto (som fallback)
+
+## Resultater og print
+
+Resultater er offentligt tilgængelige under og efter konkurrencen uden login.
+
+**Live-stilling (under konkurrencen):**
+
+- Vises per aldersgruppe, sorteret efter point
+- Opdateres automatisk i realtid når overdommer godkender et skema (WebSocket/SSE)
+- Tilgængelig på offentlig URL (kan vises på storskærm)
+
+**Endelig resultatliste (efter afslutning):**
+
+- Komplet placering per aldersgruppe inkl. point per runde
+- Kongeridning-vinder fremhævet
+- Kan printes direkte fra browseren (printvenligt layout)
+
+**Skema-print (før konkurrencen):**
+
+- Admin printer skemaer direkte fra systemet
+- Ét skema per galge med korrekt antal runder og plads til 15 deltagere
+- Tydelige kolonner: deltagernummer, runde 1 … runde N, total
+
+## Tekniske krav
+
+**Platform:**
+
+- Moderne tech-stak (f.eks. Next.js + React) — let at vedligeholde og rekruttere til
+- Relationel database med ordentlige tabeller (deltagere, galger, point, events) — ikke én JSON-blob
+- AI-billedanalyse til skema-udtræk (f.eks. Claude Vision API)
+
+**Hosting:**
+
+- Skalerer ned til nær nul i de 9 inaktive måneder (lav løbende omkostning)
+- Enkel deployment — ingen manuel serveradministration
+- Database backup automatiseret
+
+**Netværk og enheder:**
+
+- Mobilvenligt (responsivt) design — alle funktioner brugervenlige på telefon
+- Fungerer på mobile 4G/5G-forbindelser — ingen offline-krav, men siden må ikke hænge ved dårlig forbindelse
+- Networkuafhængig ved selve galgerne (kun papirskema der)
+
+**Sikkerhed:**
+
+- Admin- og overdommerfunktioner kræver login
+- Offentlige sider (resultater, tilmelding) kræver intet login
+- Ingen personfølsomme data ud over navn, fødselsdato og e-mail
+
+**Skala:**
+
+- 100–300 deltagere, 10 galger, 3 aldersgrupper
+- Maks. ét event aktivt ad gangen
+
+## Åbne spørgsmål
+
+Disse punkter kræver en beslutning inden udvikling påbegyndes.
+
+- [ ] **Armbånd-metode:** Skal vi beholde Tyvex-armbånd med håndskrevet galge- og deltagernummer, eller er der en bedre metode (f.eks. forudtrykte numre, QR-kode)?
+- [ ] **Skema-design:** Skal skemaet have fast antal kolonner (maks. runder), eller skal det genereres dynamisk baseret på konfigurationen?
+- [ ] **Kongeridning-foto:** Begge metoder understøttes — foto-upload og direkte manuel indtastning. Overdommer vælger per runde.
+- [ ] **Offentlig live-stilling:** Realtidsopdatering via WebSocket eller SSE — stillingen opdateres automatisk når overdommer godkender et skema, uden at siden genindlæses.
+- [ ] **Email-afsender: Resend (resend.com) — gratis op til 3.000 mails/måned, enkel opsætning uden AWS-konto.**
+- [ ] **Dataopbevaring:** Deltagerdata slettes efter hvert event — ingen opbevaring ud over sæsonen.
+- [ ] **Historik:** Skal systemet understøtte flere år, eller nulstilles det hvert år?
