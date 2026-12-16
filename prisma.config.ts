@@ -9,5 +9,7 @@ export default defineConfig({
   },
   datasource: {
     url: process.env["DATABASE_URL"],
+    // Kun til `migrate dev`. Påkrævet med `prisma dev` (PGlite har kun én database).
+    shadowDatabaseUrl: process.env["SHADOW_DATABASE_URL"],
   },
 });

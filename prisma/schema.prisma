@@ -119,7 +119,9 @@ model Registration {
   id           String    @id @default(cuid())
   event        Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
   eventId      String
-  ageGroup     AgeGroup  @relation(fields: [ageGroupId], references: [id])
+  // NoAction: tjekkes først efter hele sletningen, så kaskade fra Event virker,
+  // men en aldersgruppe med tilmeldinger kan ikke slettes direkte.
+  ageGroup     AgeGroup  @relation(fields: [ageGroupId], references: [id], onDelete: NoAction)
   ageGroupId   String
   name         String
   birthDate    DateTime  @db.Date
@@ -138,10 +140,12 @@ model CheckIn {
   id                  String                    @id @default(cuid())
   registration        Registration              @relation(fields: [registrationId], references: [id], onDelete: Cascade)
   registrationId      String                    @unique
-  galge               Galge                     @relation(fields: [galgeId], references: [id])
+  // Cascade, så sletning af et event altid lykkes. Appen sletter aldrig galger
+  // eller aldersgrupper, der har check-ins (se lib/services/setup.ts).
+  galge               Galge                     @relation(fields: [galgeId], references: [id], onDelete: Cascade)
   galgeId             String
   /// Denormaliseret fra galgen, så deltagernummeret kan være unikt i aldersgruppen.
-  ageGroup            AgeGroup                  @relation(fields: [ageGroupId], references: [id])
+  ageGroup            AgeGroup                  @relation(fields: [ageGroupId], references: [id], onDelete: Cascade)
   ageGroupId          String
   /// Nummer på armbåndet — unikt inden for aldersgruppen.
   participantNumber   Int
