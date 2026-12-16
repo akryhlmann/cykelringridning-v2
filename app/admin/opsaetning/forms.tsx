@@ -1,7 +1,7 @@
 "use client";
 
 import { createEvent, deleteAgeGroup, saveAgeGroup, updateEvent } from "./actions";
-import { Field, FormFeedback, SubmitButton, useFormAction } from "./ui";
+import { Field, FormFeedback, SubmitButton, useFormAction } from "@/components/form";
 import { eventStatusLabels, eventStatusOrder } from "@/lib/domain/labels";
 import type { EventStatus } from "@/lib/generated/prisma/enums";
 

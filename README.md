@@ -19,6 +19,8 @@ npm run dev
 
 Åbn [http://localhost:3000](http://localhost:3000) i browseren.
 
+Sider: `/tilmelding` (offentlig), `/admin/opsaetning`, `/admin/tilmeldinger`. Uden `RESEND_API_KEY` i `.env` skrives bekræftelsesmails i terminalen.
+
 Øvrige kommandoer: `npm test` (enhedstest), `npm run db:studio` (se data i browseren), `npm run lint`, `npm run build`.
 
 ## Struktur

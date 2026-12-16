@@ -3,29 +3,14 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
+import { fieldErrors, type FormState } from "@/lib/form-state";
 import { prisma } from "@/lib/prisma";
 import { EventStatus } from "@/lib/generated/prisma/enums";
 import { validateSetup } from "@/lib/domain/galger";
 import { eventStatusLabels } from "@/lib/domain/labels";
 import { isGalgeLayoutLocked, syncEventSetup, writeAuditLog } from "@/lib/services/setup";
 
-export type FormState = {
-  ok?: boolean;
-  message?: string;
-  errors?: string[];
-  fieldErrors?: Record<string, string>;
-};
-
 const PATH = "/admin/opsaetning";
-
-function fieldErrors(error: z.ZodError): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const issue of error.issues) {
-    const key = String(issue.path[0]);
-    out[key] ??= issue.message;
-  }
-  return out;
-}
 
 const int = (label: string, min: number, max: number) =>
   z.coerce

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { requireRole } from "@/lib/auth";
 import { getCurrentEvent, type CurrentEvent } from "@/lib/data/event";
 import { validateSetup } from "@/lib/domain/galger";
 import { eventStatusLabels } from "@/lib/domain/labels";
@@ -19,6 +20,7 @@ export default function SetupPage() {
 }
 
 async function SetupContent() {
+  await requireRole("ADMIN");
   const event = await getCurrentEvent();
 
   if (!event) {

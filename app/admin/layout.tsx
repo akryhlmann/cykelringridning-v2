@@ -2,7 +2,8 @@ import Link from "next/link";
 
 const nav = [
   { href: "/admin/opsaetning", label: "Opsætning" },
-  // Tilmeldinger, check-in, point og resultater tilføjes efterhånden.
+  { href: "/admin/tilmeldinger", label: "Tilmeldinger" },
+  // Check-in, point og resultater tilføjes efterhånden.
 ];
 
 export default function AdminLayout({ children }: LayoutProps<"/admin">) {

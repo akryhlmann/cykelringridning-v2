@@ -9,6 +9,11 @@ export default function Home() {
       </p>
       <ul className="flex flex-col gap-2">
         <li>
+          <Link href="/tilmelding" className="font-medium underline">
+            Tilmelding
+          </Link>
+        </li>
+        <li>
           <Link href="/admin" className="font-medium underline">
             Admin
           </Link>

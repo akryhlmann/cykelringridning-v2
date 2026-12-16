@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useId, type ReactNode } from "react";
-import type { FormState } from "./actions";
+import type { FormState } from "@/lib/form-state";
 
 /** Viser resultatet af en action: besked, samlede fejl/advarsler. */
 export function FormFeedback({ state }: { state: FormState }) {
@@ -35,9 +35,12 @@ type FieldProps = {
   min?: number;
   max?: number;
   className?: string;
+  autoComplete?: string;
+  required?: boolean;
+  hint?: string;
 };
 
-export function Field({ label, name, state, defaultValue, type = "text", min, max, className = "" }: FieldProps) {
+export function Field({ label, name, state, defaultValue, type = "text", min, max, className = "", autoComplete, required, hint }: FieldProps) {
   const error = state.fieldErrors?.[name];
   const id = `${name}-${useId()}`;
   return (
@@ -52,12 +55,15 @@ export function Field({ label, name, state, defaultValue, type = "text", min, ma
         min={min}
         max={max}
         defaultValue={defaultValue}
+        autoComplete={autoComplete}
+        required={required}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
-        className={`rounded-md border px-2 py-1.5 text-sm ${
+        className={`rounded-md border px-2 py-1.5 text-base sm:text-sm ${
           type === "color" ? "h-9 w-full p-1" : ""
         } ${error ? "border-red-500" : "border-zinc-300"}`}
       />
+      {hint && !error && <p className="text-xs text-zinc-500">{hint}</p>}
       {error && (
         <p id={`${id}-error`} className="text-xs text-red-700">
           {error}

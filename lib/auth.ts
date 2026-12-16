@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import type { UserRole } from "@/lib/generated/prisma/client";
 
 /**
@@ -8,6 +9,7 @@ import type { UserRole } from "@/lib/generated/prisma/client";
  * Erstattes af rigtig session-kontrol, når auth-løsningen er valgt.
  */
 export async function requireRole(...roles: UserRole[]): Promise<{ userId: string | null }> {
+  await connection(); // adgang afgøres altid per request — aldrig ved prerendering
   if (process.env.NODE_ENV === "production") {
     throw new Error(`Login er endnu ikke implementeret (kræver rolle: ${roles.join(", ")})`);
   }
