@@ -240,4 +240,4 @@ Disse punkter kræver en beslutning inden udvikling påbegyndes.
 - [x] **Email-afsender:** Resend (resend.com) — gratis op til 3.000 mails/måned, enkel opsætning uden AWS-konto.
 - [x] **Dataopbevaring:** Deltagerdata slettes efter hvert event — ingen opbevaring ud over sæsonen.
 - [x] **Historik:** Anonyme nøgletal gemmes år for år; deltagerdata slettes (se Historik og nøgletal)
-- [ ] **Vindere i historikken:** Må vindernes navne (eller fornavne) gemmes på tværs af år, eller kun anonyme tal?
+- [x] **Vindere i historikken:** Nej — kun anonyme data gemmes; ingen navne eller fornavne på tværs af år
