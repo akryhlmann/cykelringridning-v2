@@ -163,11 +163,38 @@ Resultater er offentligt tilgængelige under og efter konkurrencen uden login.
 
 - Admin printer skemaer direkte fra systemet
 - Ét skema per logisk galge med korrekt antal runder og galgens forudtrykte deltagernumre
+- Tydelige kolonner: deltagernummer, runde 1 … runde N, total
 
 **Armbånds-print (før konkurrencen):**
 
 - Admin printer armbåndsark direkte fra systemet, grupperet per aldersgruppe og galge
-- Tydelige kolonner: deltagernummer, runde 1 … runde N, total
+- Printes på standard Tyvek-armbåndsark med 10 armbånd per ark; layoutet skal passe præcist til arket
+- Sidste års Google Slides-ark (25 × 19 cm, 10 armbånd per side) bruges som reference for mål og placering
+
+**Omskiltningsoversigt (før og under konkurrencen):**
+
+- Hver logisk galge tildeles en fysisk galge (f.eks. logisk galge 11 = fysisk galge 1); systemet foreslår tildelingen automatisk, admin kan rette
+- Printbar oversigt per afvikling: fysisk galge → logisk galgenummer og aldersgruppe/farve
+- Printbare galgeskilte med logisk galgenummer og farve, til at sætte op ved hver fysisk galge
+
+## Historik og nøgletal
+
+Deltagerdata slettes efter hvert event, men anonyme nøgletal gemmes år for år, så arrangementer kan sammenlignes over tid.
+
+**Nøgletal per event (gemmes ved afslutning, før deltagerdata slettes):**
+
+- Antal tilmeldte og antal mødte (check-in) — i alt og per aldersgruppe
+- Tilmeldingshistorik: antal tilmeldinger per dag fra åbning til lukning
+- Udeblivelser (tilmeldt, men ikke mødt)
+- Event-opsætning: aldersgrupper, antal runder, galger og kapacitet
+- Antal kongeridninger per aldersgruppe
+- Pointfordeling per aldersgruppe (gennemsnit, højeste)
+
+**Krav:**
+
+- Nøgletallene må ikke indeholde personoplysninger (navn, fødselsdato, e-mail)
+- Admin kan se en oversigt, der sammenligner årene (tabel og grafer)
+- Sletning af deltagerdata må først ske, når nøgletallene er gemt
 
 ## Tekniske krav
 
@@ -205,11 +232,12 @@ Resultater er offentligt tilgængelige under og efter konkurrencen uden login.
 Disse punkter kræver en beslutning inden udvikling påbegyndes.
 
 - [x] **Armbånd-metode:** Forudtrykte armbånd med farve per aldersgruppe, galgenummer og deltagernummer — genereres af systemet (se Check-in)
-- [ ] **Armbånd-materiale:** Hvilket materiale og arkformat printes armbåndene på (f.eks. Tyvek-ark i A4)? Bestemmer print-layoutet
-- [ ] **Fysisk placering:** Skal en logisk galge kende sin fysiske galge (f.eks. galge 11 = fysisk galge 1), så hjælperne får en omskiltningsoversigt mellem afviklingerne?
+- [x] **Armbånd-materiale:** Standard Tyvek-armbånd i ark af 10 stk (se Armbånds-print)
+- [x] **Fysisk placering:** Ja — logiske galger tildeles fysiske galger, og der printes omskiltningsoversigt og galgeskilte (se Omskiltningsoversigt)
 - [x] **Skema-design:** Genereres dynamisk ud fra konfigurationen — kolonner efter aldersgruppens antal runder, rækker efter galgens forudtrykte deltagernumre
 - [x] **Kongeridning-foto:** Begge metoder understøttes — foto-upload og direkte manuel indtastning. Overdommer vælger per runde.
 - [x] **Offentlig live-stilling:** Realtidsopdatering via WebSocket eller SSE — stillingen opdateres automatisk når overdommer godkender et skema, uden at siden genindlæses.
 - [x] **Email-afsender:** Resend (resend.com) — gratis op til 3.000 mails/måned, enkel opsætning uden AWS-konto.
 - [x] **Dataopbevaring:** Deltagerdata slettes efter hvert event — ingen opbevaring ud over sæsonen.
-- [ ] **Historik:** Skal systemet understøtte flere år, eller nulstilles det hvert år?
+- [x] **Historik:** Anonyme nøgletal gemmes år for år; deltagerdata slettes (se Historik og nøgletal)
+- [ ] **Vindere i historikken:** Må vindernes navne (eller fornavne) gemmes på tværs af år, eller kun anonyme tal?
