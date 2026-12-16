@@ -49,11 +49,25 @@ Admin konfigurerer ét event per år inden konkurrencedagen. Alle indstillinger 
 
 | Indstilling | Beskrivelse |
 | --- | --- |
-| Aldersgrupper | Navn og aldersinterval per gruppe (f.eks. 6–8 år, 9–11 år, 12+ år) |
+| Fysiske galger | Antal fysiske galger på pladsen (typisk 10) |
+| Aldersgrupper | Navn, aldersinterval og armbåndsfarve per gruppe |
 | Antal runder | Konfigureres per aldersgruppe |
-| Galger | Antal galger (typisk 10) og tildeling til aldersgrupper |
-| Galge-kapacitet | Maks. deltagere per galge (typisk 15) |
+| Afvikling | Hvilken afvikling hver aldersgruppe kører i (1, 2, …). Aldersgrupper i samme afvikling kører samtidig |
+| Galger per aldersgruppe | Antal logiske galger, der tildeles aldersgruppen |
+| Galge-kapacitet | Maks. deltagere per galge, konfigureres per aldersgruppe |
 | Event-status | Lukket / Tilmelding åben / Check-in / Kørende / Afsluttet |
+
+**Logiske og fysiske galger:** Pladsen har et fast antal fysiske galger, og de genbruges i flere afviklinger. Systemet arbejder med logiske galger, der nummereres fortløbende på tværs af aldersgrupperne. Efter første afvikling omdøbes de fysiske galger til de næste logiske numre. Validering: galgerne i samme afvikling må tilsammen højst fylde antallet af fysiske galger.
+
+**Eksempel (event 2026):**
+
+| Afvikling | Aldersgruppe | Farve | Logiske galger | Deltagere per galge | Pladser |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 0–6 år | Orange | 1–10 | 10 | 100 |
+| 2 | 10–14 år | Grøn | 11–15 | 15 | 75 |
+| 2 | 7–9 år | Gul | 16–19 | 15 | 60 |
+
+Den yngste gruppe er den største, men har færre deltagere per galge, og den kører derfor alene på alle fysiske galger i første afvikling.
 
 Deltagere fordeles automatisk på galger ved check-in baseret på aldersgruppe og ledig kapacitet. Admin kan omfordele manuelt.
 
@@ -64,14 +78,17 @@ Check-in-hjælpere bruger en mobiltelefon eller tablet til at slå deltagere op.
 **Check-in-flow:**
 
 1. Hjælper søger på billetnummer (alternativt navn)
-2. Systemet viser deltagerens navn, alder og tildelte galge
+2. Systemet viser deltagerens navn, alder og den foreslåede galge og deltagernummer (næste ledige plads i aldersgruppen)
 3. Hjælper bekræfter check-in — deltager markeres som mødt
-4. Deltager får et Tyvex-armbånd påskrevet galgenummer og deltagernummer
+4. Deltager får det tilsvarende forudtrykte armbånd fra galgens bundt
 
-**Armbåndet indeholder:**
+**Armbånd (forudtrykte):**
 
-- Galgenummer (hvilken galge deltager skal til)
-- Deltagernummer (unikt nummer inden for galgen, bruges på skemaet)
+- Farve efter aldersgruppe
+- Galgenummer (logisk galge) og deltagernummer, gentaget langs hele armbåndet, så det kan læses, uanset hvordan det sidder
+- Deltagernummeret er unikt inden for aldersgruppen og fortløbende på tværs af gruppens galger (f.eks. galge 1 = 1–10, galge 2 = 11–20)
+- Systemet genererer armbåndsarket til print ud fra event-opsætningen og erstatter det manuelle Google Slides-ark
+- Armbånd og pointskemaer genereres fra de samme data, så numrene altid passer sammen
 
 **Admin-funktioner for check-in:**
 
@@ -86,7 +103,9 @@ Al pointtælling foregår på papir ved galgerne — ingen tablets eller interne
 **Skema (ét per galge):**
 
 - Printet fra systemet før konkurrencen
-- Rækker: deltagernumre (op til 15 per galge)
+- Rækker: galgens deltagernumre, forudtrykt (samme numre som galgens armbånd, antal efter aldersgruppens galge-kapacitet)
+- Galgenummer, aldersgruppe og farve trykt i hovedet, så skemaet kan identificeres på fotoet
+- AI'en skal kun læse point, ikke deltagernumre
 - Kolonner: én per runde + totalkolonne
 - Stort, tydeligt layout til manuel udfyldelse under pres
 
@@ -143,7 +162,11 @@ Resultater er offentligt tilgængelige under og efter konkurrencen uden login.
 **Skema-print (før konkurrencen):**
 
 - Admin printer skemaer direkte fra systemet
-- Ét skema per galge med korrekt antal runder og plads til 15 deltagere
+- Ét skema per logisk galge med korrekt antal runder og galgens forudtrykte deltagernumre
+
+**Armbånds-print (før konkurrencen):**
+
+- Admin printer armbåndsark direkte fra systemet, grupperet per aldersgruppe og galge
 - Tydelige kolonner: deltagernummer, runde 1 … runde N, total
 
 ## Tekniske krav
@@ -174,17 +197,19 @@ Resultater er offentligt tilgængelige under og efter konkurrencen uden login.
 
 **Skala:**
 
-- 100–300 deltagere, 10 galger, 3 aldersgrupper
+- 100–300 deltagere, 10 fysiske galger (ca. 19 logiske fordelt på 2 afviklinger), 3 aldersgrupper
 - Maks. ét event aktivt ad gangen
 
 ## Åbne spørgsmål
 
 Disse punkter kræver en beslutning inden udvikling påbegyndes.
 
-- [ ] **Armbånd-metode:** Skal vi beholde Tyvex-armbånd med håndskrevet galge- og deltagernummer, eller er der en bedre metode (f.eks. forudtrykte numre, QR-kode)?
-- [ ] **Skema-design:** Skal skemaet have fast antal kolonner (maks. runder), eller skal det genereres dynamisk baseret på konfigurationen?
-- [ ] **Kongeridning-foto:** Begge metoder understøttes — foto-upload og direkte manuel indtastning. Overdommer vælger per runde.
-- [ ] **Offentlig live-stilling:** Realtidsopdatering via WebSocket eller SSE — stillingen opdateres automatisk når overdommer godkender et skema, uden at siden genindlæses.
-- [ ] **Email-afsender: Resend (resend.com) — gratis op til 3.000 mails/måned, enkel opsætning uden AWS-konto.**
-- [ ] **Dataopbevaring:** Deltagerdata slettes efter hvert event — ingen opbevaring ud over sæsonen.
+- [x] **Armbånd-metode:** Forudtrykte armbånd med farve per aldersgruppe, galgenummer og deltagernummer — genereres af systemet (se Check-in)
+- [ ] **Armbånd-materiale:** Hvilket materiale og arkformat printes armbåndene på (f.eks. Tyvek-ark i A4)? Bestemmer print-layoutet
+- [ ] **Fysisk placering:** Skal en logisk galge kende sin fysiske galge (f.eks. galge 11 = fysisk galge 1), så hjælperne får en omskiltningsoversigt mellem afviklingerne?
+- [x] **Skema-design:** Genereres dynamisk ud fra konfigurationen — kolonner efter aldersgruppens antal runder, rækker efter galgens forudtrykte deltagernumre
+- [x] **Kongeridning-foto:** Begge metoder understøttes — foto-upload og direkte manuel indtastning. Overdommer vælger per runde.
+- [x] **Offentlig live-stilling:** Realtidsopdatering via WebSocket eller SSE — stillingen opdateres automatisk når overdommer godkender et skema, uden at siden genindlæses.
+- [x] **Email-afsender:** Resend (resend.com) — gratis op til 3.000 mails/måned, enkel opsætning uden AWS-konto.
+- [x] **Dataopbevaring:** Deltagerdata slettes efter hvert event — ingen opbevaring ud over sæsonen.
 - [ ] **Historik:** Skal systemet understøtte flere år, eller nulstilles det hvert år?
