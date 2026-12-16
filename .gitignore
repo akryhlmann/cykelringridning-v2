@@ -32,6 +32,7 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
 
 # vercel
 .vercel
@@ -40,13 +41,11 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# prisma
+/lib/generated/prisma
 /app/generated/prisma
 
-# prisma
-dev.db
-dev.db-journal
-
-# prisma generated files
+# lokale AI-værktøjsfiler
 .agents/
 .windsurf/
 .claude/

@@ -1,155 +1,299 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
+// Databaseskema for Cykelringridning v2.
+// Se docs/kravspecifikation.md for baggrunden for modellerne.
 
 generator client {
   provider = "prisma-client"
-  output   = "../app/generated/prisma"
+  output   = "../lib/generated/prisma"
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
 }
 
 // ─── Enums ────────────────────────────────────────────────────────────────────
 
 enum EventStatus {
-  DRAFT
-  REGISTRATION_OPEN
-  REGISTRATION_CLOSED
-  CHECK_IN
-  RUNNING
-  ENDED
+  CLOSED              // Lukket — under opsætning
+  REGISTRATION_OPEN   // Tilmelding åben
+  CHECK_IN            // Check-in på dagen (tilmelding lukket)
+  RUNNING             // Konkurrencen kører
+  ENDED               // Afsluttet
 }
 
 enum UserRole {
   ADMIN
-  CHIEF_JUDGE
-  CHECK_IN_HELPER
+  CHIEF_JUDGE      // Overdommer
+  CHECK_IN_HELPER  // Check-in-hjælper
 }
 
-// ─── Models ───────────────────────────────────────────────────────────────────
+enum ScoreSheetStatus {
+  UPLOADED   // Foto uploadet, endnu ikke læst
+  EXTRACTED  // AI har foreslået point — afventer overdommer
+  APPROVED   // Godkendt — point er officielle
+  REJECTED   // Kasseret (f.eks. uskarpt foto) — nyt upload forventes
+}
 
+enum KongeridningStatus {
+  ACTIVE   // Omridning i gang
+  DECIDED  // Vinder fundet
+}
+
+// ─── Event og opsætning ───────────────────────────────────────────────────────
+
+/// Ét event per år. Kun ét event er aktivt ad gangen.
 model Event {
-  id            String        @id @default(cuid())
-  name          String
-  date          DateTime
-  status        EventStatus   @default(REGISTRATION_OPEN)
-  ageGroups     AgeGroup[]
-  galger        Galge[]
-  registrations Registration[]
-  users         EventUser[]
-  createdAt     DateTime      @default(now())
+  id                 String        @id @default(cuid())
+  name               String
+  date               DateTime      @db.Date
+  status             EventStatus   @default(CLOSED)
+  /// Antal fysiske galger på pladsen. De genbruges på tværs af afviklinger.
+  physicalGalgeCount Int           @default(10)
+
+  ageGroups          AgeGroup[]
+  galger             Galge[]
+  registrations      Registration[]
+  auditLogs          AuditLog[]
+
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
 }
 
+/// Aldersgruppe. Der konkurreres kun internt i gruppen.
 model AgeGroup {
-  id             String         @id @default(cuid())
-  name           String
-  minAge         Int
-  maxAge         Int
-  numberOfRounds Int            @default(3)
-  event          Event          @relation(fields: [eventId], references: [id])
-  eventId        String
-  galger         Galge[]
-  registrations  Registration[]
+  id                   String         @id @default(cuid())
+  event                Event          @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  eventId              String
+  name                 String
+  /// Alder (i hele år) på konkurrencedagen, begge grænser inklusive.
+  minAge               Int
+  maxAge               Int
+  /// Armbåndsfarve, f.eks. "Orange".
+  colorName            String
+  /// Farve til print og skærm, f.eks. "#F28C28".
+  colorHex             String
+  numberOfRounds       Int            @default(3)
+  /// Antal logiske galger, gruppen får tildelt.
+  galgeCount           Int
+  /// Maks. deltagere per galge (= antal armbånd per galge).
+  participantsPerGalge Int            @default(15)
+  /// Afvikling (1, 2, …). Grupper med samme afvikling kører samtidig.
+  heat                 Int            @default(1)
+  /// Rækkefølge i oversigter og ved fortløbende galgenummerering.
+  sortOrder            Int            @default(0)
+
+  galger               Galge[]
+  registrations        Registration[]
+  checkIns             CheckIn[]
+  kongeridninger       Kongeridning[]
+
+  @@unique([eventId, name])
+  @@index([eventId])
 }
 
+/// Logisk galge, f.eks. "Galge 14". Kører på en fysisk galge i aldersgruppens afvikling.
 model Galge {
-  id              String       @id @default(cuid())
-  number          Int
-  event           Event        @relation(fields: [eventId], references: [id])
-  eventId         String
-  ageGroup        AgeGroup     @relation(fields: [ageGroupId], references: [id])
-  ageGroupId      String
-  maxParticipants Int          @default(15)
-  checkIns        CheckIn[]
-  scoreSheets     ScoreSheet[]
+  id                     String       @id @default(cuid())
+  event                  Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  eventId                String
+  ageGroup               AgeGroup     @relation(fields: [ageGroupId], references: [id], onDelete: Cascade)
+  ageGroupId             String
+  /// Logisk galgenummer, fortløbende på tværs af aldersgrupper (1–19 i 2026).
+  number                 Int
+  /// Fysisk galge (1..physicalGalgeCount), som den logiske galge kører på.
+  physicalNumber         Int
+  /// Første deltagernummer i galgens armbåndsbundt; galgen dækker
+  /// firstParticipantNumber .. firstParticipantNumber + participantsPerGalge - 1.
+  firstParticipantNumber Int
+
+  checkIns               CheckIn[]
+  scoreSheets            ScoreSheet[]
 
   @@unique([eventId, number])
+  @@index([ageGroupId])
 }
 
+// ─── Deltagere ────────────────────────────────────────────────────────────────
+
+/// Tilmelding. Personoplysninger — slettes efter eventet (nøgletal gemmes først).
 model Registration {
-  id            String    @id @default(cuid())
-  name          String
-  birthDate     DateTime
-  email         String
-  ticketNumber  String    @unique
-  event         Event     @relation(fields: [eventId], references: [id])
-  eventId       String
-  ageGroup      AgeGroup  @relation(fields: [ageGroupId], references: [id])
-  ageGroupId    String
-  checkIn       CheckIn?
-  emailVerified Boolean   @default(false)
-  createdAt     DateTime  @default(now())
+  id           String    @id @default(cuid())
+  event        Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  eventId      String
+  ageGroup     AgeGroup  @relation(fields: [ageGroupId], references: [id])
+  ageGroupId   String
+  name         String
+  birthDate    DateTime  @db.Date
+  email        String
+  /// Billetnummer fra bekræftelsesmailen; bruges til opslag ved check-in.
+  ticketNumber String
+  createdAt    DateTime  @default(now())
+  checkIn      CheckIn?
+
+  @@unique([eventId, ticketNumber])
+  @@index([eventId, name])
 }
 
+/// Mødt deltager med armbånd: galge og deltagernummer.
 model CheckIn {
-  id                String       @id @default(cuid())
-  registration      Registration @relation(fields: [registrationId], references: [id])
-  registrationId    String       @unique
-  galge             Galge        @relation(fields: [galgeId], references: [id])
-  galgeId           String
-  participantNumber Int
-  checkedInAt       DateTime     @default(now())
-  roundScores       RoundScore[]
-  kongeRounds       KongeridningRound[]
+  id                  String                    @id @default(cuid())
+  registration        Registration              @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  registrationId      String                    @unique
+  galge               Galge                     @relation(fields: [galgeId], references: [id])
+  galgeId             String
+  /// Denormaliseret fra galgen, så deltagernummeret kan være unikt i aldersgruppen.
+  ageGroup            AgeGroup                  @relation(fields: [ageGroupId], references: [id])
+  ageGroupId          String
+  /// Nummer på armbåndet — unikt inden for aldersgruppen.
+  participantNumber   Int
+  checkedInAt         DateTime                  @default(now())
 
-  @@unique([galgeId, participantNumber])
+  roundScores         RoundScore[]
+  kongeridninger      KongeridningParticipant[]
+  kongeridningScores  KongeridningScore[]
+
+  @@unique([ageGroupId, participantNumber])
+  @@index([galgeId])
 }
 
+// ─── Pointtælling ─────────────────────────────────────────────────────────────
+
+/// Foto af et papirskema — enten en galges ordinære runder eller en kongeridning.
 model ScoreSheet {
-  id           String       @id @default(cuid())
-  galge        Galge        @relation(fields: [galgeId], references: [id])
-  galgeId      String
-  photoUrl     String?
-  uploadedAt   DateTime     @default(now())
-  approvedAt   DateTime?
-  approvedById String?
-  roundScores  RoundScore[]
-  kongeRounds  KongeridningRound[]
+  id             String           @id @default(cuid())
+  /// Sat for ordinære runder.
+  galge          Galge?           @relation(fields: [galgeId], references: [id], onDelete: Cascade)
+  galgeId        String?
+  /// Sat for kongeridning.
+  kongeridning   Kongeridning?    @relation(fields: [kongeridningId], references: [id], onDelete: Cascade)
+  kongeridningId String?
+  photoUrl       String?
+  status         ScoreSheetStatus @default(UPLOADED)
+  /// Rå AI-udtræk: celler med værdi og sikkerhed, til visning ved godkendelse.
+  aiExtraction   Json?
+  uploadedBy     User?            @relation("UploadedSheets", fields: [uploadedById], references: [id], onDelete: SetNull)
+  uploadedById   String?
+  approvedBy     User?            @relation("ApprovedSheets", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedById   String?
+  approvedAt     DateTime?
+  createdAt      DateTime         @default(now())
+
+  roundScores        RoundScore[]
+  kongeridningScores KongeridningScore[]
+
+  @@index([galgeId])
+  @@index([kongeridningId])
 }
 
+/// Officielle point for én deltager i én ordinær runde.
 model RoundScore {
-  id           String     @id @default(cuid())
-  checkIn      CheckIn    @relation(fields: [checkInId], references: [id])
+  id           String      @id @default(cuid())
+  checkIn      CheckIn     @relation(fields: [checkInId], references: [id], onDelete: Cascade)
   checkInId    String
-  scoreSheet   ScoreSheet @relation(fields: [scoreSheetId], references: [id])
-  scoreSheetId String
+  /// Skemaet pointene stammer fra; tom ved manuel rettelse.
+  scoreSheet   ScoreSheet? @relation(fields: [scoreSheetId], references: [id], onDelete: SetNull)
+  scoreSheetId String?
   round        Int
-  points       Int        @default(0)
+  points       Int         @default(0)
 
   @@unique([checkInId, round])
 }
 
-// Kongeridning is a tiebreaker final — repeat rounds until one winner
-model KongeridningRound {
-  id           String     @id @default(cuid())
-  scoreSheet   ScoreSheet @relation(fields: [scoreSheetId], references: [id])
-  scoreSheetId String
-  checkIn      CheckIn    @relation(fields: [checkInId], references: [id])
-  checkInId    String
-  round        Int
-  points       Int        @default(0)
+// ─── Kongeridning ─────────────────────────────────────────────────────────────
 
-  @@unique([scoreSheetId, checkInId, round])
+/// Omridning ved pointlighed i en aldersgruppe. Gentages til én vinder.
+model Kongeridning {
+  id              String                    @id @default(cuid())
+  ageGroup        AgeGroup                  @relation(fields: [ageGroupId], references: [id], onDelete: Cascade)
+  ageGroupId      String
+  /// Pointtallet de berørte deltagere stod lige på.
+  tiedPoints      Int
+  status          KongeridningStatus        @default(ACTIVE)
+  winnerCheckInId String?
+  startedAt       DateTime                  @default(now())
+  decidedAt       DateTime?
+
+  participants    KongeridningParticipant[]
+  scores          KongeridningScore[]
+  scoreSheets     ScoreSheet[]
+
+  @@index([ageGroupId])
 }
 
+model KongeridningParticipant {
+  kongeridning   Kongeridning @relation(fields: [kongeridningId], references: [id], onDelete: Cascade)
+  kongeridningId String
+  checkIn        CheckIn      @relation(fields: [checkInId], references: [id], onDelete: Cascade)
+  checkInId      String
+
+  @@id([kongeridningId, checkInId])
+}
+
+/// Resultat for én deltager i én omridningsrunde — via foto eller direkte indtastning.
+model KongeridningScore {
+  id             String       @id @default(cuid())
+  kongeridning   Kongeridning @relation(fields: [kongeridningId], references: [id], onDelete: Cascade)
+  kongeridningId String
+  checkIn        CheckIn      @relation(fields: [checkInId], references: [id], onDelete: Cascade)
+  checkInId      String
+  scoreSheet     ScoreSheet?  @relation(fields: [scoreSheetId], references: [id], onDelete: SetNull)
+  scoreSheetId   String?
+  round          Int
+  points         Int          @default(0)
+
+  @@unique([kongeridningId, checkInId, round])
+}
+
+// ─── Brugere og log ───────────────────────────────────────────────────────────
+
+/// Login-brugere (admin, overdommer, check-in-hjælper). Deltagere har ingen login.
+/// Felter til selve login tilføjes, når auth-løsningen vælges.
 model User {
-  id         String      @id @default(cuid())
-  email      String      @unique
-  name       String?
-  role       UserRole    @default(ADMIN)
-  eventUsers EventUser[]
-  createdAt  DateTime    @default(now())
+  id             String       @id @default(cuid())
+  email          String       @unique
+  name           String?
+  role           UserRole
+  createdAt      DateTime     @default(now())
+
+  uploadedSheets ScoreSheet[] @relation("UploadedSheets")
+  approvedSheets ScoreSheet[] @relation("ApprovedSheets")
+  auditLogs      AuditLog[]
 }
 
-// Links a user to an event with a specific role for that event
-model EventUser {
-  id      String   @id @default(cuid())
-  user    User     @relation(fields: [userId], references: [id])
-  userId  String
-  event   Event    @relation(fields: [eventId], references: [id])
-  eventId String
-  role    UserRole
+/// Fuld log over rettelser (point, check-in, omplaceringer, opsætning).
+model AuditLog {
+  id        String   @id @default(cuid())
+  event     Event?   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  eventId   String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userId    String?
+  /// F.eks. "roundScore.update", "checkIn.move".
+  action    String
+  entity    String
+  entityId  String
+  before    Json?
+  after     Json?
+  createdAt DateTime @default(now())
 
-  @@unique([userId, eventId])
+  @@index([eventId, createdAt])
+}
+
+// ─── Historik ─────────────────────────────────────────────────────────────────
+
+/// Anonyme nøgletal per år. Ingen relation til Event, så de overlever sletning.
+/// Må ALDRIG indeholde navne, fødselsdatoer eller e-mails.
+model EventStatistics {
+  id                  String   @id @default(cuid())
+  year                Int      @unique
+  eventName           String
+  eventDate           DateTime @db.Date
+  registeredCount     Int
+  checkedInCount      Int
+  noShowCount         Int
+  kongeridningCount   Int
+  /// Per aldersgruppe: navn, alder, farve, runder, galger, kapacitet,
+  /// tilmeldte, mødte, gennemsnits- og højeste point, kongeridninger.
+  ageGroups           Json
+  /// Tilmeldinger per dag: [{ date: "2027-05-01", count: 12 }, …]
+  registrationsPerDay Json
+  createdAt           DateTime @default(now())
 }
